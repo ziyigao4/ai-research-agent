@@ -73,6 +73,9 @@ SECTION_MAP: list[tuple[str, str]] = [
     ("question", "research_question"),
     ("motivation", "motivation"),
     ("background", "motivation"),
+    ("problem", "motivation"),
+    ("introduction", "motivation"),
+    ("abstract", "motivation"),
     ("hypothes", "hypotheses"),
     ("contribution", "contributions"),
     ("domain", "domain"),
@@ -108,9 +111,24 @@ STOPWORDS = set(
 )
 
 
+NUMBERED_HEADING = re.compile(r"^\s*\d+(?:\.\d+)*\.?\s+([A-Z][A-Za-z ,/&-]{2,60})$")
+BARE_HEADING = re.compile(r"^(Abstract|Introduction|References|Bibliography|Acknowledge?ments?)$")
+QUESTION_SENTENCE = re.compile(
+    r"^(we|this (project|paper|work|study|proposal))\s+(will\s+)?(investigate|ask|study|examine|explore|test|evaluate)s?\s+(whether|if|how|to what extent)\b",
+    re.I,
+)
+HYPOTHESIS_SENTENCE = re.compile(r"\bhypothes(is|es|ize|ise)\b", re.I)
+BASELINE_SENTENCE = re.compile(r"\bcompare (against|to|with)\b|\bbaselines?\b", re.I)
+
+
 def split_sections(text: str) -> tuple[str, dict[str, str]]:
-    """Return (title, {heading_lower: body}) from Markdown-ish or 'Heading:' style text."""
+    """Return (title, {heading_lower: body}).
+
+    Understands Markdown headings, 'Heading: text' lines, and paper-style numbered headings
+    ('3 Dataset', '2.1 Related Work') as produced by PDF text extraction.
+    """
     title, sections, current = "", {}, None
+    preamble: list[str] = []
     for line in text.splitlines():
         m = re.match(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$", line)
         if m:
@@ -121,6 +139,11 @@ def split_sections(text: str) -> tuple[str, dict[str, str]]:
                 current = m.group(2).strip().lower()
                 sections.setdefault(current, "")
             continue
+        m3 = NUMBERED_HEADING.match(line) or BARE_HEADING.match(line.strip())
+        if m3:
+            current = m3.group(1).strip().lower()
+            sections.setdefault(current, "")
+            continue
         m2 = re.match(r"^([A-Z][A-Za-z /&-]{2,40}):\s*(.*)$", line)
         if m2 and not line.startswith(("-", "*")) and any(k in m2.group(1).lower() for k, _ in SECTION_MAP):
             current = m2.group(1).strip().lower()
@@ -128,7 +151,18 @@ def split_sections(text: str) -> tuple[str, dict[str, str]]:
             continue
         if current is not None:
             sections[current] += line + "\n"
+        elif line.strip():
+            preamble.append(line.strip())
+    if not title and preamble:
+        # No Markdown title: use the first line, plus the second when the first visibly continues.
+        title = preamble[0]
+        if len(preamble) > 1 and re.search(r"\b(from|of|for|in|on|and|with|to|the|a|an|via|using)$", title):
+            title += " " + preamble[1]
     return title, sections
+
+
+def sentences(text: str) -> list[str]:
+    return [x.strip() for x in re.split(r"(?<=[.!?])\s+", " ".join(text.split())) if x.strip()]
 
 
 def bullets(body: str) -> list[str]:
@@ -170,6 +204,18 @@ class HeuristicReasoner(Reasoner):
                 data.setdefault(field_name, [])
                 data[field_name] += [b for b in bullets(body) if b not in data[field_name]]
         spec = ResearchSpecification(**data)
+        # Papers rarely have a "Research Question" heading. Fall back to sentences that state one
+        # explicitly; these are quoted verbatim, never paraphrased. If none exists we do not guess.
+        all_sentences = [x for x in sentences(text) if len(x) < 600]
+        if not spec.research_question:
+            stated = [x for x in all_sentences if QUESTION_SENTENCE.match(x)]
+            stated += [x for x in sentences(spec.motivation) if x.endswith("?")]
+            if stated:
+                spec.research_question = stated[0]
+        if not spec.hypotheses:
+            spec.hypotheses = [x for x in all_sentences if HYPOTHESIS_SENTENCE.search(x)][:5]
+        if not spec.baselines:
+            spec.baselines = [x for x in all_sentences if BASELINE_SENTENCE.search(x)][:5]
         # Hedged sentences are surfaced as ambiguities instead of being absorbed as facts.
         for sentence in re.split(r"(?<=[.!?])\s+", " ".join(text.split())):
             if HEDGES.search(sentence) and len(sentence) < 400:

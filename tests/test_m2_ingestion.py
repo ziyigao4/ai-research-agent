@@ -151,3 +151,43 @@ def test_reingest_after_ingestion_is_refused(root):
     assert cli.invoke(app, ["--root", str(root), "ingest", "p5", str(src)]).exit_code == 0
     assert cli.invoke(app, ["--root", str(root), "ingest", "p5", str(src)]).exit_code == 1
     assert shutil.which("git")
+
+
+PAPER_STYLE = """Detecting Drift in Sensor Streams from
+Low-Cost Hardware
+(Time Series)
+A. Author
+author@example.org
+1 Problem Description
+Cheap sensors drift over time. We investigate whether a small recurrent model can separate drift
+from real signal changes in multi-year streams. This matters for field deployments.
+2 Dataset
+We plan to use a public multi-year sensor archive.
+3 Learning Method
+A GRU encoder over daily windows. Our key hypothesis is that drift is smooth while real changes are abrupt.
+We will compare against a moving-average detector and a linear trend filter.
+4 Evaluation
+Our main metrics will be macro F1 and detection delay.
+References
+[1] Someone. A paper about evaluation metrics and baselines. 2020.
+"""
+
+
+def test_paper_style_numbered_sections_are_understood():
+    spec = HeuristicReasoner().extract_spec(PAPER_STYLE, "")
+    assert spec.title == "Detecting Drift in Sensor Streams from Low-Cost Hardware"
+    assert spec.research_question.startswith("We investigate whether a small recurrent model")  # quoted verbatim
+    assert "Cheap sensors drift" in spec.motivation
+    assert spec.candidate_datasets == ["We plan to use a public multi-year sensor archive."]
+    assert spec.hypotheses == ["Our key hypothesis is that drift is smooth while real changes are abrupt."]
+    assert spec.baselines[0].startswith("We will compare against a moving-average detector")
+    assert spec.metrics == ["Our main metrics will be macro F1 and detection delay."]
+    assert not any("Someone" in m for m in spec.metrics)  # the reference list is not swallowed by the last section
+    assert "We plan to use a public multi-year sensor archive." in spec.ambiguities or spec.ambiguities == []
+
+
+def test_no_stated_question_is_still_not_guessed():
+    spec = HeuristicReasoner().extract_spec(
+        "1 Problem Description\nSensors drift. This is bad.\n2 Dataset\nSome archive.\n", ""
+    )
+    assert spec.research_question == "" and "What exactly is the research question?" in spec.unresolved_questions
