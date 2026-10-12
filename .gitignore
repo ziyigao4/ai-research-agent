@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+# Research workspaces hold private data, results and memory: never commit them with the platform.
+projects/
+mlruns/
+.env
+.DS_Store

@@ -1,0 +1,12 @@
+name: torch_template
+adapter: src/adapter.py:Adapter
+llm:
+  provider: none
+budget:
+  max_experiments: 9
+  max_gpu_hours: 0        # raise this to authorise GPU runs
+execution:
+  executor: local
+  python: ""              # interpreter that has torch installed, if it is not the platform's own
+  timeout_s: 300
+  seeds: [0, 1, 2]

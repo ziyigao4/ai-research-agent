@@ -1,0 +1,13 @@
+name: digits_demo
+adapter: src/adapter.py:Adapter
+llm:
+  provider: none          # heuristic mode: no API calls. Set to openai/anthropic to use an LLM.
+budget:
+  max_experiments: 15     # exploratory/model-selection runs (3 seeds per configuration)
+  max_compute_seconds: 900
+  patience: 3
+execution:
+  executor: local
+  timeout_s: 120
+  seeds: [0, 1, 2]
+min_eval_examples: 50

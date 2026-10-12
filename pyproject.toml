@@ -1,0 +1,46 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "research-agent"
+version = "0.1.0"
+description = "Persistent, general-purpose personal AI research operating system"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.7",
+    "typer>=0.12",
+    "pyyaml>=6.0",
+    "numpy>=1.26",
+    "mlflow>=2.14",
+    "pypdf>=4.0",
+    "certifi",
+]
+
+[project.optional-dependencies]
+openai = ["openai>=1.40"]
+anthropic = ["anthropic>=1.0"]
+demo = ["scikit-learn>=1.4"]
+torch = ["torch>=2.2"]
+optuna = ["optuna>=3.6"]
+dev = ["pytest>=8.0", "ruff>=0.5", "scikit-learn>=1.4", "optuna>=3.6"]
+
+[project.scripts]
+research-agent = "research_agent.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/research_agent"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning", "ignore::FutureWarning"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008", "E501"]  # B008: Typer defaults. E501: the formatter wraps code; long report strings stay on one line

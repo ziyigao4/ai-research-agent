@@ -1,0 +1,10 @@
+name: synth
+adapter: src/adapter.py:Adapter
+budget:
+  max_experiments: 6
+  patience: 5
+execution:
+  executor: inprocess
+  timeout_s: 60
+  seeds: [0, 1, 2]
+min_eval_examples: 20
